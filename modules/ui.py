@@ -531,6 +531,9 @@ def create_preview(parent: ctk.CTkToplevel) -> ctk.CTkToplevel:
 
 
 def update_status(text: str) -> None:
+    if status_label is None:
+        # the window does not exist yet; core.update_status already printed the text
+        return
     status_label.configure(text=text)
     ROOT.update()
 

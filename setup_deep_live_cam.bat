@@ -72,6 +72,13 @@ if errorlevel 1 goto :failed
 "%VPY%" -c "import torch, onnxruntime as o; print('Available:', o.get_available_providers())"
 if errorlevel 1 goto :failed
 
+"%VPY%" -c "import sys; from modules.utilities import ensure_ffmpeg; sys.exit(not ensure_ffmpeg())"
+if errorlevel 1 (
+    echo ERROR: ffmpeg is missing. Run this command, then run this file again:
+    echo winget install --id Gyan.FFmpeg -e
+    goto :failed
+)
+
 echo.
 echo Setup finished. Close this window, then double-click run.bat.
 echo The first start downloads about 600 MB of models.

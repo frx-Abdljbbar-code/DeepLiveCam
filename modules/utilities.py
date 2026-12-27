@@ -20,6 +20,23 @@ if platform.system().lower() == 'darwin':
     ssl._create_default_https_context = ssl._create_unverified_context
 
 
+def ensure_ffmpeg() -> bool:
+    """Find ffmpeg, also when winget installed it after this console was opened."""
+    if shutil.which('ffmpeg') and shutil.which('ffprobe'):
+        return True
+    winget = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet')
+    patterns = [
+        os.path.join(glob.escape(winget), 'Packages', 'Gyan.FFmpeg*', '*', 'bin'),
+        os.path.join(glob.escape(winget), 'Links'),
+    ]
+    for pattern in patterns:
+        for directory in sorted(glob.glob(pattern), reverse=True):
+            if shutil.which('ffmpeg', path=directory) and shutil.which('ffprobe', path=directory):
+                os.environ['PATH'] = directory + os.pathsep + os.environ.get('PATH', '')
+                return True
+    return False
+
+
 def run_ffmpeg(args: List[str]) -> bool:
     commands = ['ffmpeg', '-hide_banner', '-hwaccel', 'auto', '-loglevel', modules.globals.log_level]
     commands.extend(args)
