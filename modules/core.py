@@ -46,8 +46,8 @@ def parse_args() -> None:
     program.add_argument('--live-mirror', help='The live camera display as you see it in the front-facing camera frame', dest='live_mirror', action='store_true', default=False)
     program.add_argument('--live-resizable', help='The live camera frame is resizable', dest='live_resizable', action='store_true', default=False)
     program.add_argument('--max-memory', help='maximum amount of RAM in GB', dest='max_memory', type=int, default=suggest_max_memory())
-    program.add_argument('--execution-provider', help='execution provider', dest='execution_provider', default=['cpu'], choices=suggest_execution_providers(), nargs='+')
-    program.add_argument('--execution-threads', help='number of execution threads', dest='execution_threads', type=int, default=suggest_execution_threads())
+    program.add_argument('--execution-provider', help='execution provider', dest='execution_provider', default=suggest_default_execution_provider(), type=normalize_execution_provider, choices=suggest_execution_providers(), nargs='+')
+    program.add_argument('--execution-threads', help='number of execution threads', dest='execution_threads', type=int, default=None)
     program.add_argument('-v', '--version', action='version', version=f'{modules.metadata.name} {modules.metadata.version}')
 
     # register deprecated args
@@ -75,7 +75,7 @@ def parse_args() -> None:
     modules.globals.live_resizable = args.live_resizable
     modules.globals.max_memory = args.max_memory
     modules.globals.execution_providers = decode_execution_providers(args.execution_provider)
-    modules.globals.execution_threads = args.execution_threads
+    modules.globals.execution_threads = args.execution_threads or suggest_execution_threads()
 
     #for ENHANCER tumbler:
     if 'face_enhancer' in args.frame_processor:
@@ -122,6 +122,19 @@ def suggest_max_memory() -> int:
 
 def suggest_execution_providers() -> List[str]:
     return encode_execution_providers(onnxruntime.get_available_providers())
+
+
+def suggest_default_execution_provider() -> List[str]:
+    available = suggest_execution_providers()
+    for provider in ('cuda', 'dml'):
+        if provider in available:
+            return [provider]
+    return ['cpu']
+
+
+def normalize_execution_provider(execution_provider: str) -> str:
+    # onnxruntime calls DirectML "dml"
+    return 'dml' if execution_provider.lower() == 'directml' else execution_provider.lower()
 
 
 def suggest_execution_threads() -> int:

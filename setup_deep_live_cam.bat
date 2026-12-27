@@ -1,122 +1,93 @@
 @echo off
-setlocal EnableDelayedExpansion
+setlocal EnableExtensions
+cd /d "%~dp0"
+title DeepLiveCam setup
 
-:: 1. Setup your platform
-echo Setting up your platform...
-
-:: Python
-where python >nul 2>&1
-if %ERRORLEVEL% neq 0 (
-    echo Python is not installed. Please install Python 3.10 or later.
-    pause
-    exit /b
-)
-
-:: Pip
-where pip >nul 2>&1
-if %ERRORLEVEL% neq 0 (
-    echo Pip is not installed. Please install Pip.
-    pause
-    exit /b
-)
-
-:: Git
-where git >nul 2>&1
-if %ERRORLEVEL% neq 0 (
-    echo Git is not installed. Installing Git...
-    winget install --id Git.Git -e --source winget
-)
-
-:: FFMPEG
-where ffmpeg >nul 2>&1
-if %ERRORLEVEL% neq 0 (
-    echo FFMPEG is not installed. Installing FFMPEG...
-    winget install --id Gyan.FFmpeg -e --source winget
-)
-
-:: Visual Studio 2022 Runtimes
-echo Installing Visual Studio 2022 Runtimes...
-winget install --id Microsoft.VC++2015-2022Redist-x64 -e --source winget
-
-:: 2. Clone Repository
-if exist Deep-Live-Cam (
-    echo Deep-Live-Cam directory already exists.
-    set /p overwrite="Do you want to overwrite? (Y/N): "
-    if /i "%overwrite%"=="Y" (
-        rmdir /s /q Deep-Live-Cam
-        git clone https://github.com/hacksider/Deep-Live-Cam.git
-    ) else (
-        echo Skipping clone, using existing directory.
-    )
-) else (
-    git clone https://github.com/hacksider/Deep-Live-Cam.git
-)
-cd Deep-Live-Cam
-
-:: 3. Download Models
-echo Downloading models...
-mkdir models
-curl -L -o models/GFPGANv1.4.pth https://path.to.model/GFPGANv1.4.pth
-curl -L -o models/inswapper_128_fp16.onnx https://path.to.model/inswapper_128_fp16.onnx
-
-:: 4. Install dependencies
-echo Creating a virtual environment...
-python -m venv venv
-call venv\Scripts\activate
-
-echo Installing required Python packages...
-pip install --upgrade pip
-pip install -r requirements.txt
-
-echo Setup complete. You can now run the application.
-
-:: GPU Acceleration Options
 echo.
-echo Choose the GPU Acceleration Option if applicable:
-echo 1. CUDA (Nvidia)
-echo 2. CoreML (Apple Silicon)
-echo 3. CoreML (Apple Legacy)
-echo 4. DirectML (Windows)
-echo 5. OpenVINO (Intel)
-echo 6. None
-set /p choice="Enter your choice (1-6): "
+echo === 1/5 Python 3.10 ===
+call :find_python
+if not defined PY310 (
+    echo Python 3.10 was not found. Installing it with winget...
+    winget install --id Python.Python.3.10 -e --source winget --accept-package-agreements --accept-source-agreements
+    call :find_python
+)
+if not defined PY310 (
+    echo ERROR: Python 3.10 is still missing. Install it from
+    echo https://www.python.org/downloads/release/python-31011/ and run this file again.
+    goto :failed
+)
+echo Using %PY310%
 
-if "%choice%"=="1" (
-    echo Installing CUDA dependencies...
-    pip uninstall -y onnxruntime onnxruntime-gpu
-    pip install onnxruntime-gpu==1.16.3
-    set exec_provider="cuda"
-) else if "%choice%"=="2" (
-    echo Installing CoreML (Apple Silicon) dependencies...
-    pip uninstall -y onnxruntime onnxruntime-silicon
-    pip install onnxruntime-silicon==1.13.1
-    set exec_provider="coreml"
-) else if "%choice%"=="3" (
-    echo Installing CoreML (Apple Legacy) dependencies...
-    pip uninstall -y onnxruntime onnxruntime-coreml
-    pip install onnxruntime-coreml==1.13.1
-    set exec_provider="coreml"
-) else if "%choice%"=="4" (
-    echo Installing DirectML dependencies...
-    pip uninstall -y onnxruntime onnxruntime-directml
-    pip install onnxruntime-directml==1.15.1
-    set exec_provider="directml"
-) else if "%choice%"=="5" (
-    echo Installing OpenVINO dependencies...
-    pip uninstall -y onnxruntime onnxruntime-openvino
-    pip install onnxruntime-openvino==1.15.0
-    set exec_provider="openvino"
-) else (
-    echo Skipping GPU acceleration setup.
+echo.
+echo === 2/5 ffmpeg and Visual C++ runtime ===
+where ffmpeg >nul 2>&1
+if errorlevel 1 winget install --id Gyan.FFmpeg -e --source winget --accept-package-agreements --accept-source-agreements
+if not exist "%SystemRoot%\System32\vcruntime140_1.dll" winget install --id Microsoft.VCRedist.2015+.x64 -e --source winget --accept-package-agreements --accept-source-agreements
+
+echo.
+echo === 3/5 Virtual environment ===
+if not exist "venv\Scripts\python.exe" "%PY310%" -m venv venv
+if not exist "venv\Scripts\python.exe" (
+    echo ERROR: could not create the virtual environment.
+    goto :failed
+)
+set "VPY=%~dp0venv\Scripts\python.exe"
+"%VPY%" -m pip install --upgrade pip
+if errorlevel 1 goto :failed
+
+echo.
+echo === 4/5 Python packages, several GB, this takes a while ===
+"%VPY%" -m pip install -r requirements\requirements.txt
+if errorlevel 1 (
+    echo ERROR: installing the packages failed. The reason is in the lines above.
+    goto :failed
 )
 
-:: Run the application
-if defined exec_provider (
-    echo Running the application with %exec_provider% execution provider...
-    python run.py --execution-provider %exec_provider%
-) else (
-    echo Running the application...
-    python run.py
-)
+echo.
+echo === 5/5 Graphics card ===
+set "ORT="
+if /i "%~1"=="cuda" set "ORT=onnxruntime-gpu==1.16.3"
+if /i "%~1"=="directml" set "ORT=onnxruntime-directml==1.16.3"
+if /i "%~1"=="cpu" set "ORT=onnxruntime==1.16.3"
+if defined ORT goto :install_ort
 
+rem DirectML runs on any DirectX 12 card. CUDA is faster, but this CUDA 11.8
+rem build does not support the RTX 50 series, so those cards use DirectML.
+set "ORT=onnxruntime-directml==1.16.3"
+set "SMI=nvidia-smi"
+where nvidia-smi >nul 2>&1
+if errorlevel 1 set "SMI=%SystemRoot%\System32\nvidia-smi.exe"
+"%SMI%" --query-gpu=name --format=csv,noheader > "%TEMP%\dlc_gpu.txt" 2>nul
+if errorlevel 1 goto :install_ort
+type "%TEMP%\dlc_gpu.txt"
+findstr /c:"RTX 5050" /c:"RTX 5060" /c:"RTX 5070" /c:"RTX 5080" /c:"RTX 5090" "%TEMP%\dlc_gpu.txt" >nul
+if errorlevel 1 set "ORT=onnxruntime-gpu==1.16.3"
+
+:install_ort
+echo Installing %ORT%
+rem These packages overwrite each other's files, so only one may stay installed.
+"%VPY%" -m pip uninstall -y onnxruntime onnxruntime-gpu onnxruntime-directml
+"%VPY%" -m pip install --no-deps %ORT%
+if errorlevel 1 goto :failed
+"%VPY%" -c "import torch, onnxruntime as o; print('Available:', o.get_available_providers())"
+if errorlevel 1 goto :failed
+
+echo.
+echo Setup finished. Close this window, then double-click run.bat.
+echo The first start downloads about 600 MB of models.
 pause
+exit /b 0
+
+:failed
+echo.
+echo Setup did not finish. Copy the messages above when asking for help.
+pause
+exit /b 1
+
+:find_python
+set "PY310="
+for /f "delims=" %%P in ('py -3.10 -c "import sys; print(sys.executable)" 2^>nul') do set "PY310=%%P"
+if defined PY310 exit /b 0
+if exist "%LocalAppData%\Programs\Python\Python310\python.exe" set "PY310=%LocalAppData%\Programs\Python\Python310\python.exe"
+if not defined PY310 if exist "%ProgramFiles%\Python310\python.exe" set "PY310=%ProgramFiles%\Python310\python.exe"
+exit /b 0

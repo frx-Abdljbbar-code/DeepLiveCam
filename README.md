@@ -29,6 +29,17 @@ Users are expected to use this software responsibly and legally. If using a real
 
 [Download latest pre-built version with CUDA support](https://hacksider.gumroad.com/l/vccdmm) - No Manual Installation/Downloading required.
 
+## Windows setup
+
+1. Put this folder somewhere with a short path, such as `C:\DeepLiveCam`. You need about 15 GB free.
+2. Double-click `setup_deep_live_cam.bat`. It installs Python 3.10 and ffmpeg if they are missing, creates `venv`, installs the packages, and picks the build for your graphics card:
+   - NVIDIA, except the RTX 50 series: CUDA. You do not need to install the CUDA Toolkit, because PyTorch brings the files.
+   - AMD, Intel and RTX 50 series: DirectML.
+   - To choose yourself, run `setup_deep_live_cam.bat cuda`, `directml` or `cpu`.
+3. Close that window and double-click `run.bat`. The first start downloads about 600 MB of models.
+
+Options go after the file name, for example `run.bat --execution-provider cpu`.
+
 ## Installation (Manual)
 **Please be aware that the installation needs technical skills and is NOT for beginners, consider downloading the prebuilt. Please do NOT open platform and installation related issues on GitHub before discussing it on the discord server.**
 ### Basic Installation (CPU)
@@ -54,14 +65,14 @@ https://github.com/hacksider/Deep-Live-Cam.git
 1. [GFPGANv1.4](https://huggingface.co/hacksider/deep-live-cam/resolve/main/GFPGANv1.4.pth)
 2. [inswapper_128_fp16.onnx](https://huggingface.co/hacksider/deep-live-cam/resolve/main/inswapper_128.onnx) (Note: Use this [replacement version](https://github.com/facefusion/facefusion-assets/releases/download/models/inswapper_128.onnx) if you encounter issues)
 
-Place these files in the "**models**" folder.
+Place these files in the "**models**" folder. If you skip this step, the app downloads them when it needs them.
 
 **4. Install Dependencies**
 
 We highly recommend using a `venv` to avoid issues.
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements/requirements.txt
 ```
 
 **For macOS:** Install or upgrade the `python-tk` package:
@@ -120,7 +131,7 @@ python run.py --execution-provider coreml
 1. Install dependencies:
 ```bash
 pip uninstall onnxruntime onnxruntime-directml
-pip install onnxruntime-directml==1.15.1
+pip install onnxruntime-directml==1.16.3
 ```
 2. Usage:
 ```bash

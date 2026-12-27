@@ -4,7 +4,8 @@ numpy>=1.23.5,<2
 opencv-python==4.8.1.78
 cv2_enumerate_cameras==1.1.15
 #onnx==1.16.0
-insightface==0.7.3
+insightface==1.0.1
+scikit-learn==1.5.2
 psutil==5.9.8
 tk==0.1.0
 customtkinter==5.2.2
@@ -14,7 +15,8 @@ torch==2.0.1; sys_platform == 'darwin'
 torchvision==0.15.2+cu118; sys_platform != 'darwin'
 torchvision==0.15.2; sys_platform == 'darwin'
 #onnxruntime-silicon==1.16.3; sys_platform == 'darwin' and platform_machine == 'arm64'
-#onnxruntime-gpu==1.16.3; sys_platform != 'darwin'
+# CPU build; setup_deep_live_cam.bat swaps it for onnxruntime-gpu or onnxruntime-directml
+onnxruntime==1.16.3
 tensorflow==2.12.1; sys_platform != 'darwin'
 opennsfw2==0.10.2
 protobuf==4.23.2

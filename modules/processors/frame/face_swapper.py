@@ -18,11 +18,12 @@ from modules.cluster_analysis import find_closest_centroid
 import os
 import onnxruntime as ort
 
-# Set CUDA as default if available
-if "CUDAExecutionProvider" in ort.get_available_providers():
-    modules.globals.execution_providers = ["CUDAExecutionProvider"]
-else:
-    modules.globals.execution_providers = ["CPUExecutionProvider"]
+# run.py sets this from --execution-provider. Only pick a default when nothing did (server.py).
+if not modules.globals.execution_providers:
+    if "CUDAExecutionProvider" in ort.get_available_providers():
+        modules.globals.execution_providers = ["CUDAExecutionProvider"]
+    else:
+        modules.globals.execution_providers = ["CPUExecutionProvider"]
 
 FACE_SWAPPER = None
 THREAD_LOCK = threading.Lock()
@@ -33,11 +34,11 @@ models_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(abs_di
 
 
 def pre_check() -> bool:
-    download_directory_path = abs_dir
+    download_directory_path = models_dir
     conditional_download(
         download_directory_path,
         [
-            "https://huggingface.co/hacksider/deep-live-cam/blob/main/inswapper_128_fp16.onnx"
+            "https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/inswapper_128_fp16.onnx"
         ],
     )
     return True

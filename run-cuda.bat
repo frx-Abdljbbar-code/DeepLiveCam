@@ -1,1 +1,2 @@
-python run.py --execution-provider cuda --execution-threads 60 --max-memory 60 --video-quality 51
+@echo off
+call "%~dp0run.bat" --execution-provider cuda

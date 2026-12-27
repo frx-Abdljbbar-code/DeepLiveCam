@@ -328,7 +328,9 @@ def create_root(start: Callable[[], None], destroy: Callable[[], None]) -> ctk.C
         )
     )
     camera_optionmenu = ctk.CTkOptionMenu(
-        root, variable=camera_variable, values=available_camera_strings
+        root,
+        variable=camera_variable,
+        values=available_camera_strings or ["No cameras found"],
     )
     camera_optionmenu.place(relx=0.35, rely=0.86, relwidth=0.25, relheight=0.05)
 
@@ -336,6 +338,7 @@ def create_root(start: Callable[[], None], destroy: Callable[[], None]) -> ctk.C
         root,
         text="Live",
         cursor="hand2",
+        state="normal" if available_camera_strings else "disabled",
         command=lambda: webcam_preview(
             root,
             available_camera_indices[

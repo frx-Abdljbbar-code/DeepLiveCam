@@ -5,7 +5,7 @@ import platform
 import shutil
 import ssl
 import subprocess
-import urllib
+import urllib.request
 from pathlib import Path
 from typing import List, Any
 from tqdm import tqdm
@@ -134,7 +134,9 @@ def conditional_download(download_directory_path: str, urls: List[str]) -> None:
             request = urllib.request.urlopen(url) # type: ignore[attr-defined]
             total = int(request.headers.get('Content-Length', 0))
             with tqdm(total=total, desc='Downloading', unit='B', unit_scale=True, unit_divisor=1024) as progress:
-                urllib.request.urlretrieve(url, download_file_path, reporthook=lambda count, block_size, total_size: progress.update(block_size)) # type: ignore[attr-defined]
+                urllib.request.urlretrieve(url, download_file_path + '.part', reporthook=lambda count, block_size, total_size: progress.update(block_size)) # type: ignore[attr-defined]
+            # an interrupted download must not be mistaken for a complete model
+            os.replace(download_file_path + '.part', download_file_path)
 
 
 def resolve_relative_path(path: str) -> str:
