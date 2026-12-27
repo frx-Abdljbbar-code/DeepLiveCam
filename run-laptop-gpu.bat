@@ -1,1 +1,2 @@
-python run.py --execution-provider dml
+@echo off
+call "%~dp0run.bat" --execution-provider directml

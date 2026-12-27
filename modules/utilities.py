@@ -5,7 +5,7 @@ import platform
 import shutil
 import ssl
 import subprocess
-import urllib
+import urllib.request
 from pathlib import Path
 from typing import List, Any
 from tqdm import tqdm
@@ -18,6 +18,23 @@ TEMP_DIRECTORY = 'temp'
 # monkey patch ssl for mac
 if platform.system().lower() == 'darwin':
     ssl._create_default_https_context = ssl._create_unverified_context
+
+
+def ensure_ffmpeg() -> bool:
+    """Find ffmpeg, also when winget installed it after this console was opened."""
+    if shutil.which('ffmpeg') and shutil.which('ffprobe'):
+        return True
+    winget = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet')
+    patterns = [
+        os.path.join(glob.escape(winget), 'Packages', 'Gyan.FFmpeg*', '*', 'bin'),
+        os.path.join(glob.escape(winget), 'Links'),
+    ]
+    for pattern in patterns:
+        for directory in sorted(glob.glob(pattern), reverse=True):
+            if shutil.which('ffmpeg', path=directory) and shutil.which('ffprobe', path=directory):
+                os.environ['PATH'] = directory + os.pathsep + os.environ.get('PATH', '')
+                return True
+    return False
 
 
 def run_ffmpeg(args: List[str]) -> bool:
@@ -134,7 +151,9 @@ def conditional_download(download_directory_path: str, urls: List[str]) -> None:
             request = urllib.request.urlopen(url) # type: ignore[attr-defined]
             total = int(request.headers.get('Content-Length', 0))
             with tqdm(total=total, desc='Downloading', unit='B', unit_scale=True, unit_divisor=1024) as progress:
-                urllib.request.urlretrieve(url, download_file_path, reporthook=lambda count, block_size, total_size: progress.update(block_size)) # type: ignore[attr-defined]
+                urllib.request.urlretrieve(url, download_file_path + '.part', reporthook=lambda count, block_size, total_size: progress.update(block_size)) # type: ignore[attr-defined]
+            # an interrupted download must not be mistaken for a complete model
+            os.replace(download_file_path + '.part', download_file_path)
 
 
 def resolve_relative_path(path: str) -> str:
